@@ -25,9 +25,24 @@ else:
     TRASH = os.path.expanduser('~/.local/share/Trash/files')
 
 
+import re
+
+
+def query_hits(x):
+    """标题里命中了检索词的几个词。C 级只留命中 >=2 的。"""
+    q = (x.get('query') or '').lower()
+    terms = [t for t in re.split(r'[^0-9a-z\u4e00-\u9fff]+', q) if len(t) >= 2]
+    title = (x.get('title') or '').lower()
+    return sum(1 for t in terms if t in title)
+
+
 def is_dead(x):
-    return ((x.get('final_level') or '未定') == '未定'
-            or (x.get('download') or '') == 'dropped')
+    level = x.get('final_level') or '未定'
+    if level == '未定' or (x.get('download') or '') == 'dropped':
+        return True
+    if level == 'C' and query_hits(x) < 2:
+        return True
+    return False
 
 
 def main():

@@ -45,28 +45,22 @@ def emit(stage, done, total, msg=''):
 
 
 EXTRACT = """Array.from(document.querySelectorAll('li.ResultItem')).map(function(li){
-  var a=li.querySelector('h3 a, a.result-list-title-link');
+  var a=li.querySelector('h2.result-list-title-heading a, a.result-list-title-link');
   if(!a) return null;
-  var txt=(li.innerText||'').split('\\n').map(function(s){return s.trim()}).filter(Boolean);
-  return {title:(a.innerText||'').trim(), href:a.href||'', lines:txt.slice(0,6)};
+  var j=li.querySelector('a.subtype-srctitle-link');
+  var d=li.querySelector('.srctitle-date-fields');
+  return {title:(a.innerText||'').trim(), href:a.href||'',
+          journal:(j?j.innerText:'').trim(), date:(d?d.innerText:'').trim()};
 })"""
 
 
-def parse_meta(lines):
-    """从列表行里取年份和期刊名。"""
-    joined = ' | '.join(lines or [])
+def parse_meta(journal, date):
+    """期刊名和年份直接从列表的结构化字段取，比切 innerText 稳。"""
     year = None
-    m = re.search(r'\b(19|20)\d{2}\b', joined)
+    m = re.search(r'\b(19|20)\d{2}\b', date or '')
     if m:
         year = int(m.group(0))
-    venue = ''
-    for ln in (lines or [])[1:]:
-        if re.search(r'\b(19|20)\d{2}\b', ln):
-            venue = re.split(r'[,·]|\b(19|20)\d{2}\b', ln)[0].strip()
-            venue = re.sub(r'(January|February|March|April|May|June|July|August|'
-                           r'September|October|November|December)\s*$', '', venue).strip()
-            venue = re.sub(r'\s*\d+\s*$', '', venue).strip()
-            break
+    venue = re.split(r'[,·]', (journal or '').strip())[0].strip()
     return year, venue
 
 
@@ -120,7 +114,7 @@ def main():
                 if k in have:
                     continue
                 have.add(k)
-                _y, _v = parse_meta(r.get('lines'))
+                _y, _v = parse_meta(r.get('journal'), r.get('date'))
                 state.append({
                     'title': t, 'year': _y, 'venue': _v,
                     'authors': [], 'doi': None, 'lang': 'en', 'landing': r.get('href'),
